@@ -1,3 +1,6 @@
+from pathlib import Path
+
+import matplotlib.pyplot as plt
 import numpy as np
 
 
@@ -46,11 +49,22 @@ def show_solution(n, first_power):
     for j in range(0, len(grid), 125):
         print(f"{grid[j]: 6.2f}  {values[j]: .10f}")
     print(f"максимальная невязка на сетке = {max(abs(residual)):.2e}")
+    return grid, values
 
 
 if __name__ == "__main__":
     print("заданный базис")
-    show_solution(12, 1)
+    x, y = show_solution(12, 1)
 
     print("\nбазис с добавленной функцией 1 - x**2")
-    show_solution(16, 0)
+    x_extended, y_extended = show_solution(16, 0)
+
+    fig, ax = plt.subplots(figsize=(8, 5), layout="constrained")
+    ax.plot(x, y, "--", label="базис из задания, 12 узлов")
+    ax.plot(x_extended, y_extended, label=r"базис с $1-x^2$, 16 узлов")
+    ax.scatter([-1, 1], [0, 0], color="black", zorder=3, label="краевые условия")
+    ax.set(title="Метод коллокаций, вариант 3", xlabel="x", ylabel="y(x)")
+    ax.grid(alpha=0.25)
+    ax.legend()
+    fig.savefig(Path(__file__).with_name("colocation.png"), dpi=150)
+    plt.show()
