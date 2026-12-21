@@ -1,0 +1,10 @@
+00/1.png — https://raw.githubusercontent.com/jpb626/handGestureRecognition/main/data/leapGestRecog/00/01_palm/frame_00_01_0011.png
+00/2.png — https://raw.githubusercontent.com/jpb626/handGestureRecognition/main/data/leapGestRecog/00/02_l/frame_00_02_0011.png
+00/3.png — https://raw.githubusercontent.com/jpb626/handGestureRecognition/main/data/leapGestRecog/00/03_fist/frame_00_03_0011.png
+00/4.png — https://raw.githubusercontent.com/jpb626/handGestureRecognition/main/data/leapGestRecog/00/05_thumb/frame_00_05_0013.png
+00/5.png — https://raw.githubusercontent.com/jpb626/handGestureRecognition/main/data/leapGestRecog/00/07_ok/frame_00_07_0011.png
+01/1.png — https://raw.githubusercontent.com/jpb626/handGestureRecognition/main/data/leapGestRecog/01/01_palm/frame_01_01_0011.png
+01/2.png — https://raw.githubusercontent.com/jpb626/handGestureRecognition/main/data/leapGestRecog/01/02_l/frame_01_02_0011.png
+01/3.png — https://raw.githubusercontent.com/jpb626/handGestureRecognition/main/data/leapGestRecog/01/03_fist/frame_01_03_0011.png
+01/4.png — https://raw.githubusercontent.com/jpb626/handGestureRecognition/main/data/leapGestRecog/01/05_thumb/frame_01_05_0011.png
+01/5.png — https://raw.githubusercontent.com/jpb626/handGestureRecognition/main/data/leapGestRecog/01/07_ok/frame_01_07_0011.png
