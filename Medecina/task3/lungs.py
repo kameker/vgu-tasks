@@ -8,6 +8,9 @@ from PIL import Image, ImageChops, ImageDraw, ImageTk
 
 DATA = Path(__file__).parent / "examples"
 CASES = ("MCUCXR_0001_0.png", "MCUCXR_0104_1.png")
+SIDES = ("Слева на снимке", "Справа на снимке")
+LEVELS = ("Верхняя", "Средняя", "Нижняя")
+HEIGHT = 290
 
 
 def read_image(path):
@@ -39,6 +42,25 @@ def measure(image, mask):
     return pixels.size, float(pixels.mean()), float(pixels.var(ddof=0))
 
 
+def thirds(image, mask):
+    # A blank vertical gap separates the two lung fields.
+    columns, _ = mask.getprojection()
+    edges = np.flatnonzero(np.diff([0, *columns, 0])).tolist()
+    if len(edges) != 4:
+        return []
+    rows = []
+    for left, right in zip(edges[::2], edges[1::2]):
+        _, top, _, bottom = mask.crop((left, 0, right, mask.height)).getbbox()
+        cuts = [top + (bottom - top) * i // 3 for i in range(4)]
+        for y1, y2 in zip(cuts, cuts[1:]):
+            box = (left, y1, right, y2)
+            region = mask.crop(box)
+            if not region.getbbox():
+                return []
+            rows.append((box, measure(image.crop(box), region)))
+    return rows
+
+
 class Panel(ttk.Frame):
     def __init__(self, app, title, color, filename):
         super().__init__(app, padding=8)
@@ -48,7 +70,7 @@ class Panel(ttk.Frame):
         ttk.Label(self, text=title, font=("Segoe UI", 15, "bold")).pack()
         self.name = ttk.Label(self)
         self.name.pack()
-        self.canvas = tk.Canvas(self, width=430, height=360, bg="#101a26",
+        self.canvas = tk.Canvas(self, width=430, height=HEIGHT, bg="#101a26",
                                 highlightthickness=0, cursor="crosshair")
         self.canvas.pack(pady=8)
         self.canvas.bind("<Button-1>", self.add_point)
@@ -61,6 +83,12 @@ class Panel(ttk.Frame):
         self.result.pack(pady=(10, 2))
         self.detail = ttk.Label(self)
         self.detail.pack()
+        self.table = ttk.Treeview(self, columns=("level", "left", "right"),
+                                  show="headings", height=3, selectmode="none")
+        for key, label in zip(self.table["columns"], ("Треть", *SIDES)):
+            self.table.heading(key, text=label)
+            self.table.column(key, width=137, anchor="center")
+        self.table.pack(pady=(6, 0))
         path = DATA / "CXR_png" / filename
         if path.exists():
             try:
@@ -75,9 +103,9 @@ class Panel(ttk.Frame):
         self.path = Path(path)
         self.name.config(text=self.path.name)
         self.preview = self.image.copy()
-        self.preview.thumbnail((430, 360))
+        self.preview.thumbnail((430, HEIGHT))
         self.x = (430 - self.preview.width) // 2
-        self.y = (360 - self.preview.height) // 2
+        self.y = (HEIGHT - self.preview.height) // 2
         self.reset()
 
     def open_image(self):
@@ -116,6 +144,7 @@ class Panel(ttk.Frame):
             if self.points:
                 self.canvas.create_line(*self.points[-1], event.x, event.y, fill=self.color, width=2)
             self.points.append((event.x, event.y))
+            self.clear_levels()
             self.canvas.create_oval(event.x-2, event.y-2, event.x+2, event.y+2, fill=self.color)
             self.stats = None
             self.result.config(text="Контур не замкнут")
@@ -130,7 +159,13 @@ class Panel(ttk.Frame):
         ImageDraw.Draw(self.mask).polygon(polygon, fill=1)
         self.refresh()
 
+    def clear_levels(self):
+        self.regions = []
+        self.table.delete(*self.table.get_children())
+        self.canvas.delete("boundary")
+
     def refresh(self):
+        self.clear_levels()
         self.points.clear()
         self.stats = None
         view = self.preview.convert("RGB")
@@ -141,12 +176,25 @@ class Panel(ttk.Frame):
             self.detail.config(text=f"Среднее   {mean:.2f}     •     Пикселей   {n:,}".replace(",", " "))
             tint = Image.blend(view, Image.new("RGB", view.size, self.color), 0.3)
             view.paste(tint, mask=self.mask.resize(view.size))
+            self.regions = thirds(self.image, self.mask)
+            if self.regions:
+                for i, label in enumerate(LEVELS):
+                    values = [f"{self.regions[k][1][2]:.2f}" for k in (i, i+3)]
+                    self.table.insert("", "end", values=(label, *values))
+            else:
+                self.detail.config(text="Для третей нужны две области с зазором по горизонтали")
         else:
             self.result.config(text="Выделите лёгкие")
             self.detail.config(text="")
         self.photo = ImageTk.PhotoImage(view)
         self.canvas.delete("all")
         self.canvas.create_image(self.x, self.y, image=self.photo, anchor="nw")
+        for i, ((x1, _, x2, y2), _) in enumerate(self.regions):
+            if i % 3 != 2:
+                y = self.y + y2 * view.height / self.image.height
+                scale = view.width / self.image.width
+                self.canvas.create_line(self.x+x1*scale, y, self.x+x2*scale, y,
+                                        fill="white", dash=(5, 3), tags="boundary")
         self.app.compare()
 
 
@@ -187,11 +235,14 @@ class App(tk.Tk):
 
 def write_results(file, panels):
     writer = csv.writer(file, delimiter=";")
-    writer.writerow(["Состояние", "Снимок", "Пикселей", "Средняя яркость", "Дисперсия"])
+    writer.writerow(["Состояние", "Снимок", "Область", "Треть", "Пикселей", "Средняя яркость", "Дисперсия"])
     for panel in panels:
-        n, mean, var = panel.stats
-        writer.writerow([panel.title, panel.path.name, n, f"{mean:.6f}".replace(".", ","),
-                         f"{var:.6f}".replace(".", ",")])
+        rows = [("Вся маска", "Все", panel.stats)]
+        rows.extend((SIDES[i//3], LEVELS[i%3], stats)
+                    for i, (_, stats) in enumerate(panel.regions))
+        for side, level, (n, mean, var) in rows:
+            writer.writerow([panel.title, panel.path.name, side, level, n,
+                             f"{mean:.6f}".replace(".", ","), f"{var:.6f}".replace(".", ",")])
 
 
 if __name__ == "__main__":

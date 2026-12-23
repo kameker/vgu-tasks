@@ -180,11 +180,30 @@ def sample_boundary(hand, count=96):
     return np.column_stack((x, y)).astype(np.float32).reshape(-1, 1, 2)
 
 
+def compare_gesture_photos(photos, refs, samples, extractor):
+    hu = np.zeros((len(photos), len(photos)))
+    shape = np.zeros_like(hu)
+    cv2.setRNGSeed(42)
+    for i in range(len(photos)):
+        for j in range(i + 1, len(photos)):
+            hu[i, j] = hu[j, i] = cv2.matchShapes(refs[i], refs[j], cv2.CONTOURS_MATCH_I1, 0)
+            forward = extractor.computeDistance(samples[i], samples[j])
+            backward = extractor.computeDistance(samples[j], samples[i])
+            shape[i, j] = shape[j, i] = (forward + backward) / 2
+
+    header = ["photo", *photos]
+    save_csv("exercise_12_pairwise_hu.csv", header,
+             [[photo, *row] for photo, row in zip(photos, hu)])
+    save_csv("exercise_12_pairwise_shape_context.csv", header,
+             [[photo, *row] for photo, row in zip(photos, shape)])
+
+
 def exercise_12(templates, tests):
     if not hasattr(cv2, "createShapeContextDistanceExtractor"):
         raise RuntimeError("для упражнения 14.12 требуется opencv-contrib-python")
     ids = range(1, 6)
-    data = [gesture_mask(gesture_path(templates, i)) for i in ids]
+    paths = [gesture_path(templates, i) for i in ids]
+    data = [gesture_mask(path) for path in paths]
     refs = [contour(mask) for _, mask in data]
     samples = [sample_boundary(ref) for ref in refs]
     cv2.setRNGSeed(42)
@@ -209,6 +228,7 @@ def exercise_12(templates, tests):
 
     save_csv("exercise_12_gestures.csv", ["expected", "input", "matchShapes", "shape_context"]
              + [f"hu_{i}" for i in ids] + [f"shape_{i}" for i in ids], rows)
+    compare_gesture_photos([path.name for path in paths], refs, samples, extractor)
     save_grid("exercise_12.png", images, 2)
     save_grid("exercise_12_queries.png", [(f"{i}: {name}", mask) for i, name, mask in queries], 5)
     print(f"14.12 matchShapes: {sum(row[0] == row[2] for row in rows)}/{len(rows)}")
